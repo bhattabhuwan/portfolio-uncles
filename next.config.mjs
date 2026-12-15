@@ -1,6 +1,7 @@
 const isDev = process.env.NODE_ENV !== 'production';
 
 export default {
+  devIndicators: false,
   async headers() {
     return [{
       source: '/:path*',
