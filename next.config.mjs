@@ -1,0 +1,15 @@
+const isDev = process.env.NODE_ENV !== 'production';
+
+export default {
+  async headers() {
+    return [{
+      source: '/:path*',
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Content-Security-Policy', value: `default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}; img-src 'self' data:; connect-src 'self'${isDev ? ' ws: wss:' : ''}; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` }
+      ]
+    }];
+  }
+};
