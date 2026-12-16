@@ -30,7 +30,7 @@ export default async function ConsultancyPage({ params }) {
   const audiences = content.consultancyAudience.split('\n').map((item) => item.trim()).filter(Boolean);
 
   return <div id="top" className="page-shell">
-    <SiteHeader content={content} />
+    <SiteHeader name={content.name} />
     <main>
       {section === 'about' && <>
         <PageIntro label="ABOUT ME" title="Experience grounded in practical solutions." description={content.consultancyRole} />
@@ -55,10 +55,10 @@ export default async function ConsultancyPage({ params }) {
       </>}
       {section === 'contact' && <>
         <PageIntro label="CONTACT" title="Let’s work together." description="Looking for support in financial management, organizational capacity, compliance or institutional strengthening? Let’s discuss your needs." />
-        <section className="section wrap prose-layout"><div><p className="section-kicker"><span>GET IN TOUCH /</span> CONSULTANCY INQUIRIES</p><h2>Start a <em>conversation.</em></h2></div><div className="prose-copy"><h3>Areas of engagement</h3><ul className="contact-service-list">{content.services.map((service) => <li key={service.id}>{service.title}</li>)}</ul>{content.email ? <p><a className="button button-dark" href={`mailto:${content.email}?subject=Consultancy%20inquiry`}>Send an email <span>↗</span></a></p> : <p>Email details will be added soon.</p>}{content.phone && <p><strong>Phone:</strong> <a className="service-link" href={`tel:${content.phone.replace(/[^\d+]/g, '')}`}>{content.phone}</a></p>}{content.location && <p><strong>Location:</strong> {content.location}</p>}{content.linkedin && <p><a className="service-link" href={content.linkedin} target="_blank" rel="noopener noreferrer">Connect on LinkedIn ↗</a></p>}{content.github && <p><a className="service-link" href={content.github} target="_blank" rel="noopener noreferrer">View GitHub ↗</a></p>}</div></section>
+        <section className="section wrap prose-layout"><div><p className="section-kicker"><span>GET IN TOUCH /</span> CONSULTANCY INQUIRIES</p><h2>Start a <em>conversation.</em></h2></div><div className="prose-copy"><h3>Areas of engagement</h3><ul className="contact-service-list">{content.services.map((service) => <li key={service.id}>{service.title}</li>)}</ul>{content.email ? <p><a className="button button-dark" href={`mailto:${content.email}?subject=Consultancy%20inquiry`}>Send an email <span>↗</span></a></p> : <p>Email details will be added soon.</p>}{content.phone && <p><strong>Phone:</strong> <a className="service-link" href={`tel:${content.phone.replace(/[^\d+]/g, '')}`}>{content.phone}</a></p>}{content.location && <p><strong>Location:</strong> {content.location}</p>}{content.linkedin && <p><a className="service-link" href={content.linkedin} target="_blank" rel="noopener noreferrer">Connect on LinkedIn ↗</a></p>}{content.github && <p><a className="service-link" href={content.github} target="_blank" rel="noopener noreferrer">View GitHub ↗</a></p>}{(content.socials || []).filter((s) => s.value && s.value.trim()).map((item, index) => <p key={index}><a className="service-link" href={item.type === 'email' ? `mailto:${item.value}?subject=Consultancy%20inquiry` : item.type === 'phone' ? `tel:${item.value.replace(/[^\d+]/g, '')}` : item.value} target={item.type === 'email' || item.type === 'phone' ? '_self' : '_blank'} rel={item.type === 'email' || item.type === 'phone' ? undefined : 'noopener noreferrer'}>{(item.icon || '↗')} {item.label || item.type} <span style={{ opacity: 0.7 }}>↗</span></a></p>)}</div></section>
       </>}
-      {section !== 'contact' && <ContactBanner content={content} />}
+      {section !== 'contact' && <ContactBanner email={content.email} phone={content.phone} linkedin={content.linkedin} github={content.github} socials={content.socials} />}
     </main>
-    <SiteFooter content={content} />
+    <SiteFooter name={content.name} />
   </div>;
 }

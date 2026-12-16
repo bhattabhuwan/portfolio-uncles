@@ -120,6 +120,7 @@ test('one admin can manage media, content, and password across restarts', async 
     intro: 'A shared introduction',
     about: 'A shared biography',
     skills: ['A shared skill'],
+    socials: [{ type: 'website', label: 'Organization website', value: 'https://example.com', icon: '' }],
     consultancyAbout: 'Former consultancy biography',
     consultancyTitle: 'A new homepage heading',
     consultancyIntro: 'A new homepage description',
@@ -144,8 +145,9 @@ test('one admin can manage media, content, and password across restarts', async 
   const html = await (await call('/')).text();
   assert.match(html, /New headline/);
   for (const text of ['A shared introduction', 'A shared biography', 'A shared skill']) assert.ok(html.includes(text));
-  assert.match(html, /<h1>A new homepage heading<\/h1>/);
-  assert.match(html, /<p class="hero-description">A new homepage description<\/p>/);
+  assert.match(html, /<h1[^>]*>A new homepage heading<\/h1>/);
+  assert.match(html, /<p class="hero-description[^"]*">A new homepage description<\/p>/);
+  assert.ok(html.includes('Organization website'));
   assert.ok(html.includes(imageUrl) && html.includes(videoUrl) && html.includes(resumeUrl));
   const mixedMedia = html.match(/aria-label="A project project media"[\s\S]*?<\/article>/)[0];
   assert.match(mixedMedia, /<img /);

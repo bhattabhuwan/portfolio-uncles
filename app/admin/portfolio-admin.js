@@ -328,7 +328,30 @@ export default function Admin() {
           <div className="editor-card" data-editor-section="experience" hidden={activeSection !== 'experience'}><div className="editor-card-title"><span>08</span><div><h2>Experience &amp; education</h2><p>Add the milestones along your journey.</p></div></div><div className="repeat-list">{itemCards('experience')}</div><button className="outline-button" type="button" disabled={busy} onClick={() => update('experience', [...content.experience, { ...emptyExperience }])}>+ Add experience or education</button></div>
           <div className="editor-card" data-editor-section="contact" hidden={activeSection !== 'contact'}><div className="editor-card-title"><span>09</span><div><h2>Get in touch</h2><p>Choose how people can reach you.</p></div></div><div className="form-grid">
             {input('Email', 'email', { type: 'email' })}{input('Phone', 'phone', { type: 'tel' })}{input('LinkedIn URL', 'linkedin', { type: 'url', placeholder: 'https://' })}{input('GitHub URL', 'github', { type: 'url', placeholder: 'https://' })}
-          </div></div>
+          </div>
+          <div className="form-grid full" style={{ marginTop: 24 }}>
+            <div style={{ gridColumn: '1/-1', marginBottom: 12 }}>
+              <strong style={{ display: 'block', marginBottom: 8, fontSize: 13, color: '#6b7a75' }}>Additional social &amp; contact links</strong>
+              {content.socials.map((item, index) => <div key={index} className="repeat-card" style={{ padding: 16, marginBottom: 10, display: 'grid', gridTemplateColumns: '120px 1fr 160px 40px', gap: 12, alignItems: 'center' }}>
+                <select style={{ padding: 10, border: '1px solid var(--line)', borderRadius: 6, background: '#fff', fontSize: 13 }} value={item.type} onChange={(e) => updateItem('socials', index, 'type', e.target.value)}>
+                  <option value="email">Email</option>
+                  <option value="phone">Phone</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="github">GitHub</option>
+                  <option value="twitter">Twitter / X</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="facebook">Facebook</option>
+                  <option value="website">Website</option>
+                  <option value="other">Other</option>
+                </select>
+                <input style={{ padding: 10, border: '1px solid var(--line)', borderRadius: 6, fontSize: 13 }} value={item.label} onChange={(e) => updateItem('socials', index, 'label', e.target.value)} placeholder="Label" />
+                <input style={{ padding: 10, border: '1px solid var(--line)', borderRadius: 6, fontSize: 13 }} value={item.value} onChange={(e) => updateItem('socials', index, 'value', e.target.value)} placeholder="Value / URL" />
+                <button type="button" style={{ padding: 8, border: '1px solid var(--line)', borderRadius: 6, background: '#fff', fontSize: 13, color: '#a2382d' }} onClick={() => update('socials', content.socials.filter((_, i) => i !== index))} aria-label="Remove social link">×</button>
+              </div>)}
+              <button className="outline-button" type="button" disabled={busy} style={{ width: 'fit-content' }} onClick={() => update('socials', [...content.socials, { type: 'other', label: '', value: '', icon: '' }])}>+ Add social link <span>↗</span></button>
+            </div>
+          </div>
+</div>
           <div className="editor-bottom"><p>Saving publishes changes from all sections.</p><button className="button button-dark" type="submit" disabled={busy}>Save changes <span>↗</span></button></div>
         </form>
         <form className="editor-card security-card" onSubmit={changePassword} hidden={activeSection !== 'security'}>
