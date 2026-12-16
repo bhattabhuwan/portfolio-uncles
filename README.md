@@ -31,8 +31,22 @@ Project photos and videos share one viewer; when both are uploaded, visitors can
 
 Back up the entire `data` folder, which contains portfolio content, uploaded media, and the salted password hash. It is excluded from Git. Losing the account file reopens first-time registration; keep the backup private and restore it to retain the account. To use a different local port, set `$env:PORT = '3001'` before starting.
 
-## Important
+## Vercel deployment
 
-This application binds to `127.0.0.1` and is intended for local use only. Anyone with access to the local server can create the account before initial setup, so complete setup immediately. It is not configured for internet hosting: public deployment needs HTTPS, production-grade authentication and session storage, and a suitable persistent storage and backup strategy. Do not expose the local server to the internet.
+Local development continues to use JSON files in `data/`. Vercel deployments require Neon PostgreSQL for portfolio content, administrator credentials, and distributed login throttling, plus a public Vercel Blob store for uploads. The Vercel runtime fails closed if `DATABASE_URL` is missing; it never falls back to temporary function disk.
+
+1. Create a Neon PostgreSQL database and set `DATABASE_URL` in your local environment. Apply the schema with `npm run db:migrate`.
+2. Create and connect a **public** Vercel Blob store to the Vercel project. Configure its `BLOB_READ_WRITE_TOKEN` for production and preview. Public access is required because portfolio images, videos, résumé files, and resources are served publicly. Do not upload confidential files.
+3. Configure these Vercel environment variables:
+   - `DATABASE_URL` — Neon connection string.
+   - `BLOB_READ_WRITE_TOKEN` — Blob read-write token used to authorize direct browser uploads.
+   - `SESSION_SECRET` — random secret with at least 32 characters. Generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+   - `PORTFOLIO_ADMIN_USERNAME` — initial admin username, 3–50 letters, digits, dots, underscores or hyphens.
+   - `PORTFOLIO_ADMIN_PASSWORD` — initial admin password, 12–128 characters.
+4. Deploy the project. On the first `/admin` request, the app creates the initial admin record from the bootstrap credentials. Public admin registration is disabled on Vercel. After confirming you can sign in, remove `PORTFOLIO_ADMIN_PASSWORD` from the Vercel environment and redeploy; the hashed database password remains active.
+
+Portfolio data and login throttling live in PostgreSQL. Uploaded files go directly from the browser to Blob, avoiding Vercel Function request-size limits. Existing local `data/` content and uploads are not automatically migrated; add content through the admin editor after deployment or migrate it separately.
+
+Keep all environment variables out of Git. Configure database backups with your database provider and retain Blob backups according to your needs. A Git push triggers deployment only if the Vercel project is connected to that GitHub repository.
 
 For a production-mode local run, use `npm run build` followed by `npm start`. Run the automated checks with `npm run build` followed by `npm test`.

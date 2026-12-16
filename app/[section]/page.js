@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { readContent } from '../../lib/portfolio';
 import { ContactBanner, PageIntro, ServiceCards, SiteFooter, SiteHeader } from '../site-components';
+import { isUploadedMediaUrl, resourceDownloadUrl } from '../../lib/media-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,7 +52,7 @@ export default async function ConsultancyPage({ params }) {
       </>}
       {section === 'resources' && <>
         <PageIntro label="RESOURCES" title="Knowledge worth sharing." description="Practical resources for stronger financial management, compliance and organizational systems." />
-        <section className="section wrap"><div className="section-heading"><div><p className="section-kicker"><span>LIBRARY /</span> RESOURCES</p><h2>Useful tools for <em>your team.</em></h2></div></div>{content.resources.length ? <div className="tool-grid">{content.resources.map((resource, index) => <article className="tool-card" key={index}><span>RESOURCE / {String(index + 1).padStart(2, '0')}</span><h3>{resource.title}</h3><p>{resource.description}</p><a className="service-link" href={resource.url.startsWith('/media/') ? `${resource.url}?resource=1` : resource.url} {...(resource.url.startsWith('/media/') ? { download: true } : { target: '_blank', rel: 'noopener noreferrer' })}>Open resource ↗</a></article>)}</div> : <p className="empty-state">Resources will be added here when they are ready.</p>}</section>
+        <section className="section wrap"><div className="section-heading"><div><p className="section-kicker"><span>LIBRARY /</span> RESOURCES</p><h2>Useful tools for <em>your team.</em></h2></div></div>{content.resources.length ? <div className="tool-grid">{content.resources.map((resource, index) => <article className="tool-card" key={index}><span>RESOURCE / {String(index + 1).padStart(2, '0')}</span><h3>{resource.title}</h3><p>{resource.description}</p><a className="service-link" href={resourceDownloadUrl(resource.url)} {...(resource.url.startsWith('/media/') || isUploadedMediaUrl(resource.url, 'pdf') ? { download: true } : { target: '_blank', rel: 'noopener noreferrer' })}>Open resource ↗</a></article>)}</div> : <p className="empty-state">Resources will be added here when they are ready.</p>}</section>
       </>}
       {section === 'contact' && <>
         <PageIntro label="CONTACT" title="Let’s work together." description="Looking for support in financial management, organizational capacity, compliance or institutional strengthening? Let’s discuss your needs." />

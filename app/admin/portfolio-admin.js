@@ -1,6 +1,8 @@
 'use client';
 
+import { upload as uploadToBlob } from '@vercel/blob/client';
 import { useEffect, useRef, useState } from 'react';
+import { isUploadedMediaUrl } from '../../lib/media-url';
 
 const textFields = ['name', 'role', 'availability', 'headline', 'intro', 'about', 'location', 'email', 'phone', 'linkedin', 'github', 'profileImage', 'resume', 'consultancyRole', 'consultancyExperience', 'consultancyTitle', 'consultancyIntro', 'consultancyTagline', 'consultancyAbout', 'consultancyApproach', 'consultancyMission', 'consultancyVision', 'consultancyAudience', 'consultancyReasons'];
 const emptyProject = { title: '', category: '', description: '', url: '', year: '', image: '', video: '' };
@@ -72,6 +74,7 @@ export default function Admin() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [setup, setSetup] = useState(null);
+  const [uploadMode, setUploadMode] = useState('local');
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -104,6 +107,7 @@ export default function Admin() {
       try {
         const status = await request('/api/setup');
         setSetup(!status.configured);
+        setUploadMode(status.uploadMode || 'local');
         if (status.configured) {
           try {
             const session = await request('/api/session');
@@ -150,6 +154,7 @@ export default function Admin() {
     data.services = content.services.map((item) => Object.fromEntries(['id', 'title', 'description', 'items'].map((key) => [key, item[key].trim()])));
     data.tools = content.tools.map((item) => Object.fromEntries(Object.keys(emptyTool).map((key) => [key, item[key].trim()])));
     data.resources = content.resources.map((item) => Object.fromEntries(Object.keys(emptyResource).map((key) => [key, item[key].trim()])));
+    data.socials = content.socials.map((item) => ({ type: item.type.trim(), label: item.label.trim(), value: item.value.trim() }));
     try {
       await request('/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(data) });
       setSavedContent(JSON.stringify(content));
@@ -216,6 +221,23 @@ export default function Admin() {
     setNotice(null);
     setBusy(true);
     try {
+      if (uploadMode === 'blob') {
+        const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'application/pdf': 'pdf' };
+        const extension = extensions[file.type];
+        const allowed = kind === 'image' ? ['jpg', 'png', 'webp'] : kind === 'video' ? ['mp4', 'webm'] : ['pdf'];
+        if (!extension || !allowed.includes(extension)) throw new Error('Unsupported or invalid file type.');
+        const randomName = new Uint8Array(32);
+        crypto.getRandomValues(randomName);
+        const pathname = `${Array.from(randomName, (byte) => byte.toString(16).padStart(2, '0')).join('')}.${extension}`;
+        const blob = await uploadToBlob(pathname, file, {
+          access: 'public',
+          handleUploadUrl: '/api/upload',
+          clientPayload: kind,
+          headers: { 'X-CSRF-Token': csrf },
+          contentType: file.type
+        });
+        return blob.url;
+      }
       const result = await request('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf, 'X-Upload-Kind': kind }, body: file });
       return result.url;
     } finally {
@@ -266,7 +288,7 @@ export default function Admin() {
         {group === 'services' && itemField(group, index, 'Service details (one per line)', 'items', { multiline: true, full: true })}
         {group === 'resources' && <>
           {itemField(group, index, 'Resource URL or uploaded PDF', 'url', { required: true, full: true })}
-          <MediaField label="Resource PDF" kind="resume" value={item.url.startsWith('/media/') ? item.url : ''} onComplete={(url) => updateItem(group, index, 'url', url)} onUpload={upload} busy={busy} dirty={dirty} />
+          <MediaField label="Resource PDF" kind="resume" value={isUploadedMediaUrl(item.url, 'pdf') ? item.url : ''} onComplete={(url) => updateItem(group, index, 'url', url)} onUpload={upload} busy={busy} dirty={dirty} />
         </>}
       </div>
     </div>);

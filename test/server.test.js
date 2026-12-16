@@ -16,12 +16,13 @@ async function availablePort() {
   return port;
 }
 
-async function startServer(port, dataFile) {
+async function startServer(port, dataFile, extraEnv = {}) {
   const child = spawn(process.execPath, [path.join('node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-H', '127.0.0.1', '-p', String(port)], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(port), PORTFOLIO_DATA_FILE: dataFile },
+    env: { ...process.env, ...extraEnv, PORT: String(port), PORTFOLIO_DATA_FILE: dataFile },
     stdio: ['ignore', 'pipe', 'pipe']
   });
+
   let errors = '';
   child.stderr.on('data', (chunk) => { errors += chunk; });
   await new Promise((resolve, reject) => {
@@ -74,7 +75,7 @@ test('one admin can manage media, content, and password across restarts', async 
   }
   assert.equal((await call('/not-a-consultancy-page')).status, 404);
   assert.equal((await call('/api/content', { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(initial) })).status, 401);
-  assert.deepEqual(await (await call('/api/setup')).json(), { configured: false });
+  assert.deepEqual(await (await call('/api/setup')).json(), { configured: false, uploadMode: 'local' });
   const credentials = { username: 'owner', password: 'a-long-test-password' };
   assert.equal((await call('/api/setup', { method: 'POST', headers: { ...jsonHeaders, Origin: 'http://example.com' }, body: JSON.stringify(credentials) })).status, 403);
   assert.equal((await call('/api/setup', { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ ...credentials, password: 'short' }) })).status, 400);
@@ -86,7 +87,7 @@ test('one admin can manage media, content, and password across restarts', async 
   let headers = { ...jsonHeaders, Cookie: cookie, 'X-CSRF-Token': csrf };
   const storedAccount = await fs.readFile(path.join(dir, 'admin.json'), 'utf8');
   assert.equal(storedAccount.includes(credentials.password), false);
-  assert.deepEqual(await (await call('/api/setup')).json(), { configured: true });
+  assert.deepEqual(await (await call('/api/setup')).json(), { configured: true, uploadMode: 'local' });
   assert.equal((await call('/api/login', { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ ...credentials, password: 'wrong' }) })).status, 401);
   assert.equal((await call('/api/upload', { method: 'POST', headers: { Origin: base, 'X-Upload-Kind': 'image' }, body: 'not an image' })).status, 401);
   assert.equal((await call('/api/upload', { method: 'POST', headers: { ...headers, 'X-CSRF-Token': 'invalid', 'X-Upload-Kind': 'image' }, body: 'not an image' })).status, 403);
@@ -138,6 +139,10 @@ test('one admin can manage media, content, and password across restarts', async 
   assert.equal((await call('/api/content', { method: 'PUT', headers: { ...headers, 'X-CSRF-Token': 'invalid' }, body: JSON.stringify(updated) })).status, 403);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, github: 'javascript:alert(1)' }) })).status, 400);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, resume: '/media/../../admin.json' }) })).status, 400);
+  const blobImage = `https://test-store.public.blob.vercel-storage.com/${'a'.repeat(64)}.png`;
+  assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, profileImage: blobImage }) })).status, 200);
+  assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, profileImage: `https://example.com/${'a'.repeat(64)}.png` }) })).status, 400);
+  assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, socials: [{ type: 'website', label: 'Unsafe', value: 'javascript:alert(1)' }] }) })).status, 400);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, resources: [{ title: 'Bad', description: '', url: 'javascript:alert(1)' }] }) })).status, 400);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, phone: '-----' }) })).status, 400);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify(updated) })).status, 200);
@@ -208,4 +213,24 @@ test('one admin can manage media, content, and password across restarts', async 
   assert.equal(migrated.projects[0].video, '');
   assert.equal(migrated.services.length, 8);
   assert.ok(migrated.consultancyTitle);
+});
+
+test('Vercel requires persistent storage and disables public admin setup', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'portfolio-vercel-test-'));
+  const port = await availablePort();
+  const child = await startServer(port, path.join(dir, 'content.json'), { VERCEL: '1' });
+  t.after(async () => {
+    await stopServer(child);
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${port}`;
+  const content = await fetch(`${base}/api/content`);
+  assert.equal(content.status, 503);
+  assert.match((await content.json()).error, /DATABASE_URL/);
+  const setup = await fetch(`${base}/api/setup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: base },
+    body: JSON.stringify({ username: 'owner', password: 'a-long-test-password' })
+  });
+  assert.equal(setup.status, 403);
 });
