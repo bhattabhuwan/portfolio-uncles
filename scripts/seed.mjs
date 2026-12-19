@@ -18,9 +18,11 @@ const read = async (file) => {
 };
 
 const content = await read('portfolio.json');
-if (content && !(await loadContentTables(sql))) {
-  await saveContentTables(sql, { ...consultancyDefaults, ...content });
-  console.log('Portfolio content imported into tables.');
+const legacy = await sql`SELECT content FROM portfolio_content WHERE id = 1`.catch(() => []);
+const source = legacy[0]?.content || content;
+if (source && !(await loadContentTables(sql))) {
+  await saveContentTables(sql, { ...consultancyDefaults, ...source });
+  console.log(`Portfolio content imported into tables from ${legacy[0] ? 'portfolio_content' : 'data/portfolio.json'}.`);
 } else {
   console.log('Portfolio content already in database (kept).');
 }
