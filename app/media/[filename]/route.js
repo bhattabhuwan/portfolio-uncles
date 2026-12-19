@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { mediaDirectory, mediaTypes } from '../../../lib/media';
+import { getDatabase } from '../../../lib/database';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,8 +13,18 @@ export async function GET(request, { params }) {
   const match = /^([a-f0-9]{64})\.(jpg|png|webp|mp4|webm|pdf)$/.exec(filename);
   if (!match) return new Response('Not found.', { status: 404 });
   try {
+    const sql = getDatabase();
+    let size;
+    let stored;
     const file = path.join(mediaDirectory(), filename);
-    const { size } = await fs.stat(file);
+    if (sql) {
+      const rows = await sql`SELECT encode(data, 'hex') AS hex FROM media_files WHERE filename = ${match[1]} AND extension = ${match[2]}`;
+      if (!rows.length) return new Response('Not found.', { status: 404 });
+      stored = Buffer.from(rows[0].hex, 'hex');
+      size = stored.length;
+    } else {
+      ({ size } = await fs.stat(file));
+    }
     const headers = {
       'Content-Type': mediaTypes[match[2]],
       'X-Content-Type-Options': 'nosniff',
@@ -39,7 +50,8 @@ export async function GET(request, { params }) {
       headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
     }
     headers['Content-Length'] = String(end - start + 1);
-    return new Response(Readable.toWeb(createReadStream(file, { start, end })), { status: range ? 206 : 200, headers });
+    const body = stored ? stored.subarray(start, end + 1) : Readable.toWeb(createReadStream(file, { start, end }));
+    return new Response(body, { status: range ? 206 : 200, headers });
   } catch (error) {
     if (error.code === 'ENOENT') return new Response('Not found.', { status: 404 });
     console.error('Media read failed:', error);
