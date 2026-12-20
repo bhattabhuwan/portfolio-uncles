@@ -17,7 +17,7 @@ const navigation = [
   { id: 'experience', label: 'Experience', icon: '◷' },
   { id: 'consultancy', label: 'Consultancy profile', icon: '◇' },
   { id: 'services', label: 'Services', icon: '⌘' },
-  { id: 'tools', label: 'Excel solutions', icon: '▤' },
+  { id: 'tools', label: 'Tools and technology', icon: '▤' },
   { id: 'resources', label: 'Resources', icon: '▣' },
   { id: 'contact', label: 'Contact details', icon: '✉' },
   { id: 'security', label: 'Account security', icon: '◈' }
@@ -279,7 +279,7 @@ export default function Admin() {
   }
 
   function consultancyCards(group) {
-    const label = group === 'services' ? 'Service' : group === 'tools' ? 'Excel tool' : 'Resource';
+    const label = group === 'services' ? 'Service' : group === 'tools' ? 'Tool' : 'Resource';
     return content[group].map((item, index) => <div className="repeat-card" key={index}>
       <div className="repeat-heading"><strong>{label} {index + 1}</strong><button className="remove-button" type="button" disabled={busy} onClick={() => update(group, content[group].filter((_, i) => i !== index))}>Remove</button></div>
       <div className="form-grid">
@@ -332,7 +332,7 @@ export default function Admin() {
             {input('Why work with me', 'consultancyReasons', { multiline: true, full: true, rows: 5, hint: 'Enter one reason per line.' })}
           </div></div>
           <div className="editor-card" data-editor-section="services" hidden={activeSection !== 'services'}><div className="editor-card-title"><span>02</span><div><h2>Consulting services</h2><p>Edit the detailed service descriptions and their bullet points.</p></div></div>{consultancyCards('services')}<button className="outline-button" type="button" disabled={busy} onClick={() => update('services', [...content.services, { id: `service-${crypto.randomUUID()}`, title: '', description: '', items: '' }])}>+ Add service</button></div>
-          <div className="editor-card" data-editor-section="tools" hidden={activeSection !== 'tools'}><div className="editor-card-title"><span>03</span><div><h2>Excel solutions</h2><p>Describe the tools you offer.</p></div></div>{consultancyCards('tools')}<button className="outline-button" type="button" disabled={busy} onClick={() => update('tools', [...content.tools, { ...emptyTool }])}>+ Add Excel tool</button></div>
+          <div className="editor-card" data-editor-section="tools" hidden={activeSection !== 'tools'}><div className="editor-card-title"><span>03</span><div><h2>Tools and technology</h2><p>Describe the tools you offer.</p></div></div>{consultancyCards('tools')}<button className="outline-button" type="button" disabled={busy} onClick={() => update('tools', [...content.tools, { ...emptyTool }])}>+ Add tool</button></div>
           <div className="editor-card" data-editor-section="resources" hidden={activeSection !== 'resources'}><div className="editor-card-title"><span>04</span><div><h2>Resources</h2><p>Upload a PDF or add a public link. Only share material you are allowed to publish.</p></div></div>{consultancyCards('resources')}<button className="outline-button" type="button" disabled={busy} onClick={() => update('resources', [...content.resources, { ...emptyResource }])}>+ Add resource</button></div>
           <div className="editor-card" data-editor-section="profile" hidden={activeSection !== 'profile'}><div className="editor-card-title"><span>05</span><div><h2>Portfolio profile</h2><p>Update your homepage text, profile picture and résumé.</p></div></div><div className="form-grid">
             {input('Name', 'name', { required: true })}{input('Role', 'role')}{input('Availability', 'availability')}{input('Location', 'location')}

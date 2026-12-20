@@ -23,7 +23,7 @@ export function SiteHeader({ name }) {
     <nav className={isMenuOpen ? 'open' : ''} aria-label="Main navigation">
       <Link href="/about" className={isActive('/about') ? 'active' : ''}>About</Link>
       <Link href="/services" className={isActive('/services') ? 'active' : ''}>Services</Link>
-      <Link href="/excel-solutions" className={isActive('/excel-solutions') ? 'active' : ''}>Excel solutions</Link>
+      <Link href="/excel-solutions" className={isActive('/excel-solutions') ? 'active' : ''}>Tools and technology</Link>
       <Link href="/resources" className={isActive('/resources') ? 'active' : ''}>Resources</Link>
       <Link href="/#work" className={isActive('/#work') ? 'active' : ''}>Work</Link>
       <Link href="/contact" className={isActive('/contact') ? 'active' : ''}>Contact</Link>
