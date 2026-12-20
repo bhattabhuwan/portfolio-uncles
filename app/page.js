@@ -1,6 +1,7 @@
 import { readContent } from '../lib/portfolio';
 import { SiteHeader, SiteFooter, ContactBanner } from './site-components';
 import ProjectMedia from './project-media';
+import ProfileImage from './profile-image';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,7 @@ export default async function Home() {
         </div>
         <div className="hero-art">
           <div className={`profile-portrait animate-delay-3${content.profileImage ? '' : ' portrait-placeholder'}`}>
-            {content.profileImage ? <img src={content.profileImage} alt={`Portrait of ${content.name}`} /> : <div className="art-core" aria-hidden="true"><span>{content.name.trim().charAt(0).toUpperCase()}<span>.</span></span></div>}
+            {content.profileImage ? <ProfileImage src={content.profileImage} name={content.name} /> : <div className="art-core" aria-hidden="true"><span>{content.name.trim().charAt(0).toUpperCase()}<span>.</span></span></div>}
             <div className="portrait-caption"><span>{content.name}</span><small>{content.consultancyRole}</small></div>
           </div>
         </div>
