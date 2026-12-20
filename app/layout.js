@@ -7,5 +7,7 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body>{children}<Script src="https://chitra-ai-backend-p6ex.onrender.com/widget.js?org=85e62bf9-3937-467f-a2b8-bff4d3a02ad6" strategy="lazyOnload" /></body></html>;
+  const chatOrigin = (process.env.CHAT_WIDGET_ORIGIN || 'https://chitra-ai-backend-p6ex.onrender.com').replace(/\/+$/, '');
+  const chatOrg = process.env.CHAT_WIDGET_ORG_ID || '85e62bf9-3937-467f-a2b8-bff4d3a02ad6';
+  return <html lang="en"><body>{children}<Script src={`${chatOrigin}/widget.js?org=${chatOrg}`} strategy="lazyOnload" /></body></html>;
 }
