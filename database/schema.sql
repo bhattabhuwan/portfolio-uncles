@@ -119,14 +119,6 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   expires_at TIMESTAMPTZ NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS password_resets (
-  id SMALLINT PRIMARY KEY CHECK (id = 1),
-  code_hash CHAR(64) NOT NULL,
-  attempts INTEGER NOT NULL DEFAULT 0,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
 CREATE TABLE IF NOT EXISTS login_attempts (
   client_hash CHAR(64) PRIMARY KEY,
   attempts INTEGER NOT NULL CHECK (attempts >= 0),
