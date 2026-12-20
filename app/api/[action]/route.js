@@ -4,7 +4,7 @@ import { handleUpload } from '@vercel/blob/client';
 import { readContent, validateContent, writeContent } from '../../../lib/portfolio';
 import { changePassword, clearLoginFailures, createAccount, loginIsBlocked, readAccount, recordLoginFailure, validCredentials, verifyPassword } from '../../../lib/account';
 import { isVercelRuntime } from '../../../lib/database';
-import { detectMedia, limits, mediaTypesByKind, saveMedia } from '../../../lib/media';
+import { contentMediaUrls, deleteMedia, detectMedia, limits, mediaTypesByKind, saveMedia } from '../../../lib/media';
 import { sameOrigin } from '../../../lib/origin.mjs';
 import { issueSession, readSession, revokeSession, safeEqual, sessionLifetimeSeconds } from '../../../lib/session';
 
@@ -172,15 +172,19 @@ async function handle(request, context) {
       }
       if (action === 'password') {
         const body = await readJson(request);
-        if (!await verifyPassword(account, body?.currentPassword)) return send({ error: 'Current password is incorrect.' }, 401);
-        if (!validCredentials(account.username, body.newPassword)) return send({ error: 'New password must contain 12–128 characters.' }, 400);
+        if (!validCredentials(account.username, body?.newPassword)) return send({ error: 'New password must contain 12–128 characters.' }, 400);
         const replacement = await changePassword(account, body.newPassword);
         return await startSession(replacement);
       }
       const content = await readJson(request);
       const error = validateContent(content);
       if (error) return send({ error }, 400);
+      const previous = await readContent();
       await writeContent(content);
+      const kept = new Set(contentMediaUrls(content));
+      for (const url of contentMediaUrls(previous)) {
+        if (!kept.has(url)) await deleteMedia(url).catch((cleanupError) => console.error('Could not delete removed media:', cleanupError));
+      }
       return send({ ok: true });
     }
     return send({ error: 'Not found.' }, 404);

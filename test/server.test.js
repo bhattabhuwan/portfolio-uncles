@@ -179,8 +179,8 @@ test('one admin can manage media, content, and password across restarts', async 
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify(updated) })).status, 200);
   assert.match(await (await call('/resources')).text(), /Sample guide/);
   assert.match(await (await call('/contact')).text(), /tel:\+9771234567890/);
-  assert.equal((await call('/api/password', { method: 'POST', headers, body: JSON.stringify({ currentPassword: 'wrong', newPassword: 'another-long-password' }) })).status, 401);
-  const changed = await call('/api/password', { method: 'POST', headers, body: JSON.stringify({ currentPassword: credentials.password, newPassword: 'another-long-password' }) });
+  assert.equal((await call('/api/password', { method: 'POST', headers, body: JSON.stringify({ newPassword: 'short' }) })).status, 400);
+  const changed = await call('/api/password', { method: 'POST', headers, body: JSON.stringify({ newPassword: 'another-long-password' }) });
   assert.equal(changed.status, 200);
   assert.equal((await call('/api/session', { headers: { Cookie: cookie } })).status, 401);
   cookie = changed.headers.get('set-cookie').split(';')[0];

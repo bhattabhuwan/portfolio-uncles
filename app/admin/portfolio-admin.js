@@ -70,7 +70,6 @@ export default function Admin() {
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [setup, setSetup] = useState(null);
@@ -203,9 +202,8 @@ export default function Admin() {
     setBusy(true);
     try {
       if (newPassword !== confirmNewPassword) throw new Error('New passwords do not match.');
-      const result = await request('/api/password', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify({ currentPassword, newPassword }) });
+      const result = await request('/api/password', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },       body: JSON.stringify({ newPassword }) });
       setCsrf(result.csrf);
-      setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
       setNotice({ message: 'Password changed. Other sessions have been signed out.' });
@@ -379,7 +377,6 @@ export default function Admin() {
         <form className="editor-card security-card" onSubmit={changePassword} hidden={activeSection !== 'security'}>
           <div className="editor-card-title"><span>06</span><div><h2>Account security</h2><p>Change your password without creating another account.</p></div></div>
           <div className="form-grid">
-            <label>Current password<input type="password" autoComplete="current-password" required maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
             <label>New password<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
             <label>Confirm new password<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} /></label>
           </div>
