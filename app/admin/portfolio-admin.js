@@ -361,6 +361,10 @@ export default function Admin() {
                   <option value="twitter">Twitter / X</option>
                   <option value="instagram">Instagram</option>
                   <option value="facebook">Facebook</option>
+                  <option value="youtube">YouTube</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="telegram">Telegram</option>
+                  <option value="tiktok">TikTok</option>
                   <option value="website">Website</option>
                   <option value="other">Other</option>
                 </select>

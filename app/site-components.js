@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { gmailHref } from '../lib/email';
+import { SocialIcon } from './social-icon';
 
 export function SiteHeader({ name }) {
   const pathname = usePathname();
@@ -33,20 +34,8 @@ export function SiteHeader({ name }) {
   </header>;
 }
 
-const SOCIAL_ICONS = {
-  email: '✉',
-  phone: '📞',
-  linkedin: 'in',
-  github: '🐙',
-  twitter: '🐦',
-  instagram: '📷',
-  facebook: 'f',
-  website: '🌐',
-  other: '↗'
-};
-
 function socialIcon(type) {
-  return SOCIAL_ICONS[type] || SOCIAL_ICONS.other;
+  return <SocialIcon type={type} />;
 }
 
 function socialHref(item) {
