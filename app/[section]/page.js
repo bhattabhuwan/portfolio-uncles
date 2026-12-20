@@ -11,7 +11,7 @@ const pages = {
   services: ['Services', 'NGO Financial Management & Compliance Consulting'],
   'capacity-assessment': ['Capacity Assessment', 'NGO Capacity Assessment & Due Diligence'],
   training: ['Training', 'NGO Financial Management & Compliance Training'],
-  'excel-solutions': ['Excel Solutions', 'Excel Financial Management Tools & Dashboards'],
+  'excel-solutions': ['Tools and Technology', 'Excel Tools & Technology for Financial Management'],
   resources: ['Resources', 'Development Sector Resources'],
   contact: ['Contact', 'Contact a Development Sector Consultant']
 };
@@ -47,8 +47,8 @@ export default async function ConsultancyPage({ params }) {
         <section className="section wrap"><div className="section-heading"><div><p className="section-kicker"><span>THE OFFERING /</span> PRACTICAL SUPPORT</p><h2>Focused on <em>real-world results.</em></h2></div></div>{selected.length ? <ServiceCards services={selected.map((item) => ({ ...item, id: `detail-${item.id}` }))} /> : <p className="empty-state">More information is being prepared.</p>}<Link className="service-link" href="/services">← View all services</Link></section>
       </>}
       {section === 'excel-solutions' && <>
-        <PageIntro label="EXCEL SOLUTIONS" title="Practical tools for better decisions." description="Customized Excel solutions to simplify financial operations, improve accuracy and turn information into useful insights." />
-        <section className="section wrap"><div className="section-heading"><div><p className="section-kicker"><span>TOOLS &amp; AUTOMATION /</span> MADE FOR YOUR WORK</p><h2>From spreadsheets to <em>solutions.</em></h2></div><p>Tools can be tailored to the systems, workflows and reporting needs of your organization.</p></div><div className="tool-grid">{content.tools.map((tool, index) => <article className="tool-card" key={index}><span>0{index + 1} /</span><h3>{tool.title}</h3><p>{tool.description}</p></article>)}</div>{!content.tools.length && <p className="empty-state">Tool information is being updated.</p>}</section>
+        <PageIntro label="TOOLS AND TECHNOLOGY" title="Practical tools for better decisions." description="Customized Excel tools to simplify financial operations, improve accuracy and turn information into useful insights." />
+        <section className="section wrap"><div className="section-heading"><div><p className="section-kicker"><span>TOOLS &amp; AUTOMATION /</span> MADE FOR YOUR WORK</p><h2>From spreadsheets to <em>solutions.</em></h2></div><p>Tools can be tailored to the systems, workflows and reporting needs of your organization.</p></div><div className="tool-grid">{content.tools.map((tool, index) => <article className="tool-card" key={index}><span>EXCEL TOOL / {String(index + 1).padStart(2, '0')}</span><h3>{tool.title}</h3><p>{tool.description}</p></article>)}</div>{!content.tools.length && <p className="empty-state">Tool information is being updated.</p>}</section>
       </>}
       {section === 'resources' && <>
         <PageIntro label="RESOURCES" title="Knowledge worth sharing." description="Practical resources for stronger financial management, compliance and organizational systems." />
