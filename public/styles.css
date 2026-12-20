@@ -570,7 +570,3 @@ label small{font-weight:400;color:var(--muted)}
   .contact-section{padding:70px 0}
   .site-footer{padding:30px 0;flex-direction:column;gap:20px}
 }
-
-/* Chat widget: bottom-left */
-#chitra-launcher{left:20px !important;right:auto !important}
-#chitra-panel{left:20px !important;right:auto !important}
