@@ -4,6 +4,7 @@ import { handleUpload } from '@vercel/blob/client';
 import { readContent, validateContent, writeContent } from '../../../lib/portfolio';
 import { changePassword, clearLoginFailures, createAccount, loginIsBlocked, readAccount, recordLoginFailure, validCredentials, verifyPassword } from '../../../lib/account';
 import { isVercelRuntime } from '../../../lib/database';
+import { confirmReset, requestReset } from '../../../lib/password-reset';
 import { detectMedia, limits, mediaTypesByKind, saveMedia } from '../../../lib/media';
 import { sameOrigin } from '../../../lib/origin.mjs';
 import { issueSession, readSession, revokeSession, safeEqual, sessionLifetimeSeconds } from '../../../lib/session';
@@ -84,6 +85,22 @@ async function handle(request, context) {
       if (!body || !validCredentials(body.username, body.password)) return send({ error: 'Use a 3–50 character username and a password of 12–128 characters.' }, 400);
       if (!await createAccount(body.username, body.password)) return send({ error: 'An administrator account already exists.' }, 409);
       return await startSession(await readAccount());
+    }
+    if (request.method === 'POST' && ['forgot-password', 'reset-password'].includes(action)) {
+      if (!sameOrigin(request, isVercelRuntime())) return send({ error: 'Invalid request origin.' }, 403);
+      const remoteAddress = request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+      const clientHash = crypto.createHash('sha256').update(`reset:${remoteAddress}`).digest('hex');
+      if (await loginIsBlocked(clientHash)) return send({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
+      const body = await readJson(request);
+      await recordLoginFailure(clientHash);
+      if (action === 'forgot-password') {
+        const result = await requestReset(body?.username);
+        return send({ ok: true, ...(result.wait ? { message: 'A code was sent recently. Wait a minute before requesting another.' } : {}) });
+      }
+      const failure = await confirmReset(body?.username, body?.code, body?.newPassword);
+      if (failure) return send({ error: failure }, 400);
+      await clearLoginFailures(clientHash);
+      return send({ ok: true });
     }
     if (request.method === 'POST' && action === 'login') {
       if (!sameOrigin(request, isVercelRuntime())) return send({ error: 'Invalid request origin.' }, 403);

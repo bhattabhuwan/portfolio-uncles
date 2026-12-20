@@ -73,6 +73,9 @@ export default function Admin() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [resetStep, setResetStep] = useState(null);
+  const [resetCode, setResetCode] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
   const [setup, setSetup] = useState(null);
   const [uploadMode, setUploadMode] = useState('local');
   const [notice, setNotice] = useState(null);
@@ -124,6 +127,38 @@ export default function Admin() {
     }
     initialize();
   }, []);
+
+  async function requestCode(event) {
+    event.preventDefault();
+    setNotice(null);
+    setBusy(true);
+    try {
+      const result = await request('/api/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) });
+      setResetStep('confirm');
+      setNotice({ message: result.message || 'If the username is correct, a 6-digit code has been sent to the administrator email. It expires in 15 minutes.' });
+    } catch (error) {
+      setNotice({ message: error.message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmCode(event) {
+    event.preventDefault();
+    setNotice(null);
+    setBusy(true);
+    try {
+      await request('/api/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, code: resetCode.trim(), newPassword: resetPassword }) });
+      setResetStep(null);
+      setResetCode('');
+      setResetPassword('');
+      setNotice({ message: 'Password updated. Sign in with your new password.' });
+    } catch (error) {
+      setNotice({ message: error.message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function login(event) {
     event.preventDefault();
@@ -300,12 +335,20 @@ export default function Admin() {
       {notice && <div className={`notice${notice.error ? ' error' : ''}`} role="status">{notice.message}</div>}
       {loading ? <p>Loading…</p> : setup === null ? <button className="outline-button" type="button" onClick={() => window.location.reload()}>Try again</button> : !content ? <section className="login-panel">
         <p className="section-kicker"><span>{setup ? 'GET STARTED /' : 'WELCOME BACK /'}</span> ADMIN ACCESS</p><h1>Your space to <em>make it yours.</em></h1><p>{setup ? 'Create the only administrator account for this portfolio. Registration closes after setup.' : 'Sign in to update the content on your portfolio.'}</p>
-        <form onSubmit={login}>
+        {resetStep ? <form onSubmit={resetStep === 'request' ? requestCode : confirmCode}>
+          <label htmlFor="username">Username</label><input id="username" autoComplete="username" required minLength={3} maxLength={50} pattern={'[a-zA-Z0-9._\\-]+'} value={username} onChange={(event) => setUsername(event.target.value)} />
+          {resetStep === 'confirm' && <><label htmlFor="reset-code">6-digit code from your email</label><input id="reset-code" inputMode="numeric" autoComplete="one-time-code" required pattern="\d{6}" maxLength={6} value={resetCode} onChange={(event) => setResetCode(event.target.value)} />
+          <label htmlFor="reset-password">New password</label><input id="reset-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} /><small>Use at least 12 characters.</small></>}
+          <button className="button button-dark" type="submit" disabled={busy}>{resetStep === 'request' ? 'Send code' : 'Reset password'} <span>→</span></button>
+          {resetStep === 'confirm' && <button className="text-link" type="button" disabled={busy} onClick={() => { setResetStep('request'); setNotice(null); }}>Send a new code</button>}
+          <button className="text-link" type="button" onClick={() => { setResetStep(null); setNotice(null); }}>← Back to sign in</button>
+        </form> : <form onSubmit={login}>
           <label htmlFor="username">Username</label><input id="username" autoComplete="username" required minLength={3} maxLength={50} pattern={'[a-zA-Z0-9._\\-]+'} value={username} onChange={(event) => setUsername(event.target.value)} />
           <label htmlFor="password">Password</label><input id="password" type="password" autoComplete={setup ? 'new-password' : 'current-password'} required minLength={12} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} />
           {setup && <><label htmlFor="confirm-password">Confirm password</label><input id="confirm-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /><small>Use at least 12 characters. Keep your password safe.</small></>}
           <button className="button button-dark" type="submit" disabled={busy}>{setup ? 'Create administrator' : 'Sign in'} <span>→</span></button>
-        </form>
+          {!setup && <button className="text-link" type="button" onClick={() => { setResetStep('request'); setNotice(null); }}>Forgot password?</button>}
+        </form>}
       </section> : <section className="dashboard-layout">
         <aside className="dashboard-sidebar">
           <div className="dashboard-sidebar-heading"><span>PORTFOLIO ADMIN</span><strong>Workspace</strong></div>
