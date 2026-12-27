@@ -10,7 +10,7 @@ export default {
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        { key: 'Content-Security-Policy', value: `default-src 'self'; style-src 'self' 'unsafe-inline' ${chatOrigin}; script-src 'self' 'unsafe-inline' ${chatOrigin} https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ''}; img-src 'self' data: https://res.cloudinary.com ${chatOrigin}; media-src 'self' https://res.cloudinary.com; connect-src 'self' https://vercel.com https://api.cloudinary.com ${chatOrigin} https://challenges.cloudflare.com${isDev ? ' ws: wss:' : ''}; frame-src ${chatOrigin} https://challenges.cloudflare.com; worker-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` }
+        { key: 'Content-Security-Policy', value: `default-src 'self'; style-src 'self' 'unsafe-inline' ${chatOrigin}; script-src 'self' 'unsafe-inline' ${chatOrigin} https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ''}; img-src 'self' data: https://res.cloudinary.com https://*.public.blob.vercel-storage.com ${chatOrigin}; media-src 'self' https://res.cloudinary.com https://*.public.blob.vercel-storage.com; connect-src 'self' https://vercel.com https://api.cloudinary.com ${chatOrigin} https://challenges.cloudflare.com${isDev ? ' ws: wss:' : ''}; frame-src ${chatOrigin} https://challenges.cloudflare.com; worker-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` }
       ]
     }];
   }

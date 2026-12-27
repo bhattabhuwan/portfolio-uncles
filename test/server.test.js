@@ -313,4 +313,25 @@ test('Cloudinary signs authenticated image and video uploads and accepts their U
     assert.ok(html.includes(image) && html.includes(video));
     const updatedResume = { ...updated, resume };
     assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify(updatedResume) })).status, 200);
+    // Legacy Vercel Blob media from before the Cloudinary move must still
+    // save and display; lookalike hosts and query strings must not.
+    const blobImage = `https://abc123.public.blob.vercel-storage.com/${'a'.repeat(64)}.jpg`;
+    const blobVideo = `https://abc123.public.blob.vercel-storage.com/${'b'.repeat(64)}.mp4`;
+    const legacy = { ...updatedResume, profileImage: blobImage, projects: [{ title: 'Legacy', category: '', description: '', url: '', year: '', image: '', video: blobVideo }] };
+    for (const invalid of [
+      blobImage.replace('public.blob.vercel-storage.com', 'public.blob.vercel-storage.com.example.com'),
+      blobImage.replace('abc123.public', 'abc123.private'),
+      `${blobImage}?other=1`,
+      blobVideo
+    ]) {
+      assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...legacy, profileImage: invalid }) })).status, 400);
+    }
+    assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify(legacy) })).status, 200);
+    const legacyPage = await call('/');
+    assert.match(legacyPage.headers.get('content-security-policy'), /img-src[^;]*https:\/\/\*\.public\.blob\.vercel-storage\.com/);
+    assert.match(legacyPage.headers.get('content-security-policy'), /media-src[^;]*https:\/\/\*\.public\.blob\.vercel-storage\.com/);
+    const legacyHtml = await legacyPage.text();
+    assert.ok(legacyHtml.includes(blobImage) && legacyHtml.includes(blobVideo));
+    // Removing legacy media on a later save must not fail the save.
+    assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify(updatedResume) })).status, 200);
 });
