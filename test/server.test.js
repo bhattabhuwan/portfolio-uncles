@@ -277,13 +277,22 @@ test('Cloudinary signs authenticated image and video uploads and accepts their U
     assert.match(signed.params.public_id, /^portfolio\/[a-f0-9]{64}$/);
     assert.equal(signed.params.allowed_formats, 'jpg,png,webp');
     assert.equal(signed.params.overwrite, 'false');
-    assert.equal(signed.signature, require('cloudinary').v2.utils.api_sign_request(signed.params, 'test-secret'));
+    assert.equal(signed.resourceType, 'image');
+    // Cloudinary excludes resource_type from the string it verifies, so the
+    // signed params must not contain it and the signature must match the
+    // exact string Cloudinary builds from the remaining params.
+    assert.equal(Object.hasOwn(signed.params, 'resource_type'), false);
+    const stringToSign = `allowed_formats=jpg,png,webp&overwrite=false&public_id=${signed.params.public_id}&timestamp=${signed.params.timestamp}`;
+    assert.equal(signed.signature, require('node:crypto').createHash('sha1').update(stringToSign + 'test-secret').digest('hex'));
     assert.equal(JSON.stringify(signed).includes('test-secret'), false);
     const resumeSigned = await (await call('/api/cloudinary-upload', { method: 'POST', headers, body: JSON.stringify({ kind: 'resume' }) })).json();
     assert.equal(resumeSigned.params.allowed_formats, 'pdf');
-    assert.equal(resumeSigned.params.resource_type, 'raw');
+    assert.equal(resumeSigned.resourceType, 'raw');
+    assert.equal(Object.hasOwn(resumeSigned.params, 'resource_type'), false);
     const videoSigned = await (await call('/api/cloudinary-upload', { method: 'POST', headers, body: JSON.stringify({ kind: 'video' }) })).json();
     assert.equal(videoSigned.params.allowed_formats, 'mp4,webm');
+    assert.equal(videoSigned.resourceType, 'video');
+    assert.equal(Object.hasOwn(videoSigned.params, 'resource_type'), false);
     const resume = `https://res.cloudinary.com/test-cloud/raw/upload/v123/${resumeSigned.params.public_id}.pdf`;
     const image = `https://res.cloudinary.com/test-cloud/image/upload/v123/${signed.params.public_id}.png`;
     const video = `https://res.cloudinary.com/test-cloud/video/upload/v123/${videoSigned.params.public_id}.mp4`;

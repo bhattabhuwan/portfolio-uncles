@@ -219,10 +219,10 @@ export default function Admin() {
     setBusy(true);
     try {
       if (useCloudinary) {
-        const types = kind === 'image' ? ['image/jpeg', 'image/png', 'image/webp'] : ['video/mp4', 'video/webm'];
-        const maxSize = (kind === 'image' ? 8 : 50) * 1024 * 1024;
+        const types = kind === 'image' ? ['image/jpeg', 'image/png', 'image/webp'] : kind === 'video' ? ['video/mp4', 'video/webm'] : ['application/pdf'];
+        const maxSizeMb = kind === 'image' ? 8 : kind === 'video' ? 50 : 10;
         if (!types.includes(file.type)) throw new Error('Unsupported or invalid file type.');
-        if (file.size > maxSize) throw new Error(`File exceeds the ${kind === 'image' ? 8 : 50} MB limit.`);
+        if (file.size > maxSizeMb * 1024 * 1024) throw new Error(`File exceeds the ${maxSizeMb} MB limit.`);
         const signed = await request('/api/cloudinary-upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
@@ -233,11 +233,11 @@ export default function Admin() {
         form.append('api_key', signed.apiKey);
         form.append('signature', signed.signature);
         for (const [key, value] of Object.entries(signed.params)) form.append(key, value);
-        const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/${signed.params.resource_type}/upload`, { method: 'POST', body: form });
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/${signed.resourceType}/upload`, { method: 'POST', body: form });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error?.message || 'Cloudinary upload failed.');
         const uploaded = cloudinaryMedia(result.secure_url);
-        if (!uploaded || uploaded.cloudName !== signed.cloudName || uploaded.resourceType !== kind || uploaded.publicId !== signed.params.public_id) throw new Error('Cloudinary returned an invalid media URL.');
+        if (!uploaded || uploaded.cloudName !== signed.cloudName || uploaded.resourceType !== signed.resourceType || uploaded.publicId !== signed.params.public_id) throw new Error('Cloudinary returned an invalid media URL.');
         return result.secure_url;
       }
       const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'application/pdf': 'pdf' };
