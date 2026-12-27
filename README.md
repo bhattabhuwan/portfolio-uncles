@@ -46,7 +46,7 @@ Local development continues to use JSON files in `data/`. Vercel deployments req
 
 Portfolio data and login throttling live in PostgreSQL. Uploads go directly from the browser to the configured provider, avoiding Vercel Function request-size limits. Existing local `data/` content and uploads are not automatically migrated; add content through the admin editor after deployment or migrate it separately.
 
-Keep all environment variables out of Git. Configure database backups with your database provider and retain Blob backups according to your needs. A Git push triggers deployment only if the Vercel project is connected to that GitHub repository.
+Keep all environment variables out of Git. Configure database backups with your database provider and back up Cloudinary assets separately. A Git push triggers deployment only if the Vercel project is connected to that GitHub repository.
 
 ## Cloudinary media (photos, videos, and PDFs)
 
