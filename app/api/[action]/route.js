@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { handleUpload } from '@vercel/blob/client';
 import { readContent, validateContent, writeContent } from '../../../lib/portfolio';
 import { changePassword, clearLoginFailures, createAccount, loginIsBlocked, readAccount, recordLoginFailure, validCredentials, verifyPassword } from '../../../lib/account';
 import { isVercelRuntime } from '../../../lib/database';
+import { cloudinaryConfigured, signMediaUpload } from '../../../lib/cloudinary';
 import { contentMediaUrls, deleteMedia, detectMedia, limits, mediaTypesByKind, saveMedia } from '../../../lib/media';
 import { sameOrigin } from '../../../lib/origin.mjs';
 import { issueSession, readSession, revokeSession, safeEqual, sessionLifetimeSeconds } from '../../../lib/session';
@@ -69,7 +69,7 @@ async function handle(request, context) {
     if (request.method === 'GET' && action === 'setup') {
       const account = await readAccount();
       if (isVercelRuntime() && !account) return send({ error: 'Set PORTFOLIO_ADMIN_USERNAME and PORTFOLIO_ADMIN_PASSWORD to bootstrap the administrator account.' }, 503);
-      return send({ configured: Boolean(account), uploadMode: isVercelRuntime() ? 'blob' : 'local' });
+      return send({ configured: Boolean(account), uploadMode: 'local', cloudinaryMedia: cloudinaryConfigured() });
     }
     if (request.method === 'GET' && action === 'session') {
       const account = await readAccount();
@@ -103,7 +103,7 @@ async function handle(request, context) {
       return await startSession(currentAccount);
     }
     if ((request.method === 'PUT' && action === 'content') ||
-        (request.method === 'POST' && ['logout', 'upload', 'password'].includes(action))) {
+        (request.method === 'POST' && ['logout', 'upload', 'cloudinary-upload', 'password'].includes(action))) {
       const account = await readAccount();
       const session = await getSession(request, account);
       if (!session) return send({ error: 'Please sign in.' }, 401);
@@ -114,55 +114,12 @@ async function handle(request, context) {
         response.cookies.set('portfolio_session', '', { httpOnly: true, secure: isVercelRuntime(), sameSite: 'strict', path: '/', maxAge: 0 });
         return response;
       }
+      if (action === 'cloudinary-upload') {
+        if (!cloudinaryConfigured()) return send({ error: 'Cloudinary uploads are not configured.' }, 503);
+        const body = await readJson(request);
+        return send(signMediaUpload(body?.kind));
+      }
       if (action === 'upload') {
-        if (isVercelRuntime()) {
-          if (!process.env.BLOB_READ_WRITE_TOKEN) {
-            const error = new Error('Set BLOB_READ_WRITE_TOKEN to enable persistent uploads on Vercel.');
-            error.status = 503;
-            throw error;
-          }
-          const body = await readJson(request);
-          const result = await handleUpload({
-            body,
-            request,
-            onBeforeGenerateToken: async (pathname, clientPayload) => {
-              if (!sameOrigin(request, isVercelRuntime())) {
-                const error = new Error('Invalid request origin.');
-                error.status = 403;
-                throw error;
-              }
-              const uploadSession = await getSession(request, account);
-              if (!uploadSession) {
-                const error = new Error('Please sign in.');
-                error.status = 401;
-                throw error;
-              }
-              if (!safeEqual(request.headers.get('x-csrf-token'), uploadSession.csrf)) {
-                const error = new Error('Invalid request.');
-                error.status = 403;
-                throw error;
-              }
-              if (!Object.hasOwn(mediaTypesByKind, clientPayload)) {
-                const error = new Error('Invalid upload type.');
-                error.status = 400;
-                throw error;
-              }
-              const extension = pathname.split('.').pop();
-              if (!mediaTypesByKind[clientPayload][extension] ||
-                  !new RegExp(`^[a-f0-9]{64}\\.(?:${Object.keys(mediaTypesByKind[clientPayload]).join('|')})$`).test(pathname)) {
-                const error = new Error('Invalid upload path.');
-                error.status = 400;
-                throw error;
-              }
-              return {
-                allowedContentTypes: [mediaTypesByKind[clientPayload][extension]],
-                maximumSizeInBytes: limits[clientPayload],
-                addRandomSuffix: false
-              };
-            }
-          });
-          return send(result);
-        }
         const kind = request.headers.get('x-upload-kind');
         if (!Object.hasOwn(limits, kind)) return send({ error: 'Invalid upload type.' }, 400);
         const buffer = await readBody(request, limits[kind]);

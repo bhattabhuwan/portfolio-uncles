@@ -19,7 +19,18 @@ async function availablePort() {
 async function startServer(port, dataFile, extraEnv = {}) {
   const child = spawn(process.execPath, [path.join('node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-H', '127.0.0.1', '-p', String(port)], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, ...extraEnv, PORT: String(port), PORTFOLIO_DATA_FILE: dataFile },
+    env: {
+      ...process.env,
+      DATABASE_URL: '',
+      VERCEL: '',
+      VERCEL_ENV: '',
+      CLOUDINARY_CLOUD_NAME: '',
+      CLOUDINARY_API_KEY: '',
+      CLOUDINARY_API_SECRET: '',
+      ...extraEnv,
+      PORT: String(port),
+      PORTFOLIO_DATA_FILE: dataFile
+    },
     stdio: ['ignore', 'pipe', 'pipe']
   });
 
@@ -57,7 +68,7 @@ test('one admin can manage media, content, and password across restarts', async 
     if (child) await stopServer(child);
     await fs.rm(dir, { recursive: true, force: true });
   });
-  child = await startServer(port, file);
+  child = await startServer(port, file, { CLOUDINARY_CLOUD_NAME: '', CLOUDINARY_API_KEY: '', CLOUDINARY_API_SECRET: '' });
   const base = `http://127.0.0.1:${port}`;
   const call = (url, options = {}) => fetch(base + url, options);
   const jsonHeaders = { 'Content-Type': 'application/json', Origin: base };
@@ -75,7 +86,7 @@ test('one admin can manage media, content, and password across restarts', async 
   }
   assert.equal((await call('/not-a-consultancy-page')).status, 404);
   assert.equal((await call('/api/content', { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(initial) })).status, 401);
-  assert.deepEqual(await (await call('/api/setup')).json(), { configured: false, uploadMode: 'local' });
+  assert.deepEqual(await (await call('/api/setup')).json(), { configured: false, uploadMode: 'local', cloudinaryMedia: false });
   const credentials = { username: 'owner', password: 'a-long-test-password' };
   assert.equal((await call('/api/setup', { method: 'POST', headers: { ...jsonHeaders, Origin: 'http://example.com' }, body: JSON.stringify(credentials) })).status, 403);
   assert.equal((await call('/api/setup', { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ ...credentials, password: 'short' }) })).status, 400);
@@ -87,9 +98,10 @@ test('one admin can manage media, content, and password across restarts', async 
   let headers = { ...jsonHeaders, Cookie: cookie, 'X-CSRF-Token': csrf };
   const storedAccount = await fs.readFile(path.join(dir, 'admin.json'), 'utf8');
   assert.equal(storedAccount.includes(credentials.password), false);
-  assert.deepEqual(await (await call('/api/setup')).json(), { configured: true, uploadMode: 'local' });
+  assert.deepEqual(await (await call('/api/setup')).json(), { configured: true, uploadMode: 'local', cloudinaryMedia: false });
   assert.equal((await call('/api/login', { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ ...credentials, password: 'wrong' }) })).status, 401);
   assert.equal((await call('/api/upload', { method: 'POST', headers: { Origin: base, 'X-Upload-Kind': 'image' }, body: 'not an image' })).status, 401);
+  assert.equal((await call('/api/cloudinary-upload', { method: 'POST', headers, body: JSON.stringify({ kind: 'image' }) })).status, 503);
   assert.equal((await call('/api/upload', { method: 'POST', headers: { ...headers, 'X-CSRF-Token': 'invalid', 'X-Upload-Kind': 'image' }, body: 'not an image' })).status, 403);
   assert.equal((await call('/api/upload', { method: 'POST', headers: { ...headers, 'X-Upload-Kind': 'image' }, body: 'not an image' })).status, 400);
   const tooLarge = Buffer.alloc(8 * 1024 * 1024 + 1);
@@ -139,8 +151,8 @@ test('one admin can manage media, content, and password across restarts', async 
   assert.equal((await call('/api/content', { method: 'PUT', headers: { ...headers, 'X-CSRF-Token': 'invalid' }, body: JSON.stringify(updated) })).status, 403);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, github: 'javascript:alert(1)' }) })).status, 400);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, resume: '/media/../../admin.json' }) })).status, 400);
-  const blobImage = `https://test-store.public.blob.vercel-storage.com/${'a'.repeat(64)}.png`;
-  assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, profileImage: blobImage }) })).status, 200);
+  const cloudinaryImage = `https://res.cloudinary.com/test-cloud/image/upload/v123/portfolio/${'a'.repeat(64)}.png`;
+  assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, profileImage: cloudinaryImage }) })).status, 200);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, profileImage: `https://example.com/${'a'.repeat(64)}.png` }) })).status, 400);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, socials: [{ type: 'website', label: 'Unsafe', value: 'javascript:alert(1)' }] }) })).status, 400);
   assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, resources: [{ title: 'Bad', description: '', url: 'javascript:alert(1)' }] }) })).status, 400);
@@ -233,4 +245,63 @@ test('Vercel requires persistent storage and disables public admin setup', async
     body: JSON.stringify({ username: 'owner', password: 'a-long-test-password' })
   });
   assert.equal(setup.status, 403);
+});
+
+test('Cloudinary signs authenticated image and video uploads and accepts their URLs', async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'portfolio-cloudinary-test-'));
+    const port = await availablePort();
+    const child = await startServer(port, path.join(dir, 'content.json'), {
+      CLOUDINARY_CLOUD_NAME: 'test-cloud',
+      CLOUDINARY_API_KEY: 'test-key',
+      CLOUDINARY_API_SECRET: 'test-secret'
+    });
+    t.after(async () => {
+      await stopServer(child);
+      await fs.rm(dir, { recursive: true, force: true });
+    });
+    const base = `http://127.0.0.1:${port}`;
+    const call = (url, options = {}) => fetch(base + url, options);
+    const jsonHeaders = { 'Content-Type': 'application/json', Origin: base };
+    assert.equal((await (await call('/api/setup')).json()).cloudinaryMedia, true);
+    const setup = await call('/api/setup', { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ username: 'owner', password: 'a-long-test-password' }) });
+    const cookie = setup.headers.get('set-cookie').split(';')[0];
+    const { csrf } = await setup.json();
+    const headers = { ...jsonHeaders, Cookie: cookie, 'X-CSRF-Token': csrf };
+    const body = JSON.stringify({ kind: 'image' });
+    assert.equal((await call('/api/cloudinary-upload', { method: 'POST', headers: jsonHeaders, body })).status, 401);
+    assert.equal((await call('/api/cloudinary-upload', { method: 'POST', headers: { ...headers, 'X-CSRF-Token': 'bad' }, body })).status, 403);
+    assert.equal((await call('/api/cloudinary-upload', { method: 'POST', headers, body: JSON.stringify({ kind: 'resume' }) })).status, 200);
+    const signed = await (await call('/api/cloudinary-upload', { method: 'POST', headers, body })).json();
+    assert.equal(signed.cloudName, 'test-cloud');
+    assert.equal(signed.apiKey, 'test-key');
+    assert.match(signed.params.public_id, /^portfolio\/[a-f0-9]{64}$/);
+    assert.equal(signed.params.allowed_formats, 'jpg,png,webp');
+    assert.equal(signed.params.overwrite, 'false');
+    assert.equal(signed.signature, require('cloudinary').v2.utils.api_sign_request(signed.params, 'test-secret'));
+    assert.equal(JSON.stringify(signed).includes('test-secret'), false);
+    const resumeSigned = await (await call('/api/cloudinary-upload', { method: 'POST', headers, body: JSON.stringify({ kind: 'resume' }) })).json();
+    assert.equal(resumeSigned.params.allowed_formats, 'pdf');
+    assert.equal(resumeSigned.params.resource_type, 'raw');
+    const videoSigned = await (await call('/api/cloudinary-upload', { method: 'POST', headers, body: JSON.stringify({ kind: 'video' }) })).json();
+    assert.equal(videoSigned.params.allowed_formats, 'mp4,webm');
+    const resume = `https://res.cloudinary.com/test-cloud/raw/upload/v123/${resumeSigned.params.public_id}.pdf`;
+    const image = `https://res.cloudinary.com/test-cloud/image/upload/v123/${signed.params.public_id}.png`;
+    const video = `https://res.cloudinary.com/test-cloud/video/upload/v123/${videoSigned.params.public_id}.mp4`;
+    const initial = await (await call('/api/content')).json();
+    const updated = { ...initial, profileImage: image, projects: [{ title: 'Video', category: '', description: '', url: '', year: '', image, video }] };
+    for (const invalid of [
+      image.replace('res.cloudinary.com', 'res.cloudinary.com.example.com'),
+      image.replace('/image/upload/', '/video/upload/'),
+      image.replace('/upload/', '/upload/w_100/'),
+      `${image}?other=1`
+    ]) {
+      assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify({ ...updated, profileImage: invalid }) })).status, 400);
+    }
+    assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify(updated) })).status, 200);
+    const page = await call('/');
+    assert.match(page.headers.get('content-security-policy'), /https:\/\/res\.cloudinary\.com/);
+    const html = await page.text();
+    assert.ok(html.includes(image) && html.includes(video));
+    const updatedResume = { ...updated, resume };
+    assert.equal((await call('/api/content', { method: 'PUT', headers, body: JSON.stringify(updatedResume) })).status, 200);
 });

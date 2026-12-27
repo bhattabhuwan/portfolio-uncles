@@ -1,8 +1,7 @@
 'use client';
 
-import { upload as uploadToBlob } from '@vercel/blob/client';
 import { useEffect, useRef, useState } from 'react';
-import { isUploadedMediaUrl } from '../../lib/media-url';
+import { cloudinaryMedia, isUploadedMediaUrl } from '../../lib/media-url';
 
 const textFields = ['name', 'role', 'availability', 'headline', 'intro', 'about', 'location', 'email', 'phone', 'linkedin', 'github', 'profileImage', 'resume', 'consultancyRole', 'consultancyExperience', 'consultancyTitle', 'consultancyIntro', 'consultancyTagline', 'consultancyAbout', 'consultancyApproach', 'consultancyMission', 'consultancyVision', 'consultancyAudience', 'consultancyReasons'];
 const emptyProject = { title: '', category: '', description: '', url: '', year: '', image: '', video: '' };
@@ -73,7 +72,7 @@ export default function Admin() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [setup, setSetup] = useState(null);
-  const [uploadMode, setUploadMode] = useState('local');
+  const [useCloudinary, setUseCloudinary] = useState(false);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -106,7 +105,7 @@ export default function Admin() {
       try {
         const status = await request('/api/setup');
         setSetup(!status.configured);
-        setUploadMode(status.uploadMode || 'local');
+        setUseCloudinary(Boolean(status.cloudinaryMedia));
         if (status.configured) {
           try {
             const session = await request('/api/session');
@@ -219,25 +218,36 @@ export default function Admin() {
     setNotice(null);
     setBusy(true);
     try {
-      if (uploadMode === 'blob') {
-        const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'application/pdf': 'pdf' };
-        const extension = extensions[file.type];
-        const allowed = kind === 'image' ? ['jpg', 'png', 'webp'] : kind === 'video' ? ['mp4', 'webm'] : ['pdf'];
-        if (!extension || !allowed.includes(extension)) throw new Error('Unsupported or invalid file type.');
-        const randomName = new Uint8Array(32);
-        crypto.getRandomValues(randomName);
-        const pathname = `${Array.from(randomName, (byte) => byte.toString(16).padStart(2, '0')).join('')}.${extension}`;
-        const blob = await uploadToBlob(pathname, file, {
-          access: 'public',
-          handleUploadUrl: '/api/upload',
-          clientPayload: kind,
-          headers: { 'X-CSRF-Token': csrf },
-          contentType: file.type
+      if (useCloudinary) {
+        const types = kind === 'image' ? ['image/jpeg', 'image/png', 'image/webp'] : ['video/mp4', 'video/webm'];
+        const maxSize = (kind === 'image' ? 8 : 50) * 1024 * 1024;
+        if (!types.includes(file.type)) throw new Error('Unsupported or invalid file type.');
+        if (file.size > maxSize) throw new Error(`File exceeds the ${kind === 'image' ? 8 : 50} MB limit.`);
+        const signed = await request('/api/cloudinary-upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          body: JSON.stringify({ kind })
         });
-        return blob.url;
+        const form = new FormData();
+        form.append('file', file);
+        form.append('api_key', signed.apiKey);
+        form.append('signature', signed.signature);
+        for (const [key, value] of Object.entries(signed.params)) form.append(key, value);
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/${signed.params.resource_type}/upload`, { method: 'POST', body: form });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error?.message || 'Cloudinary upload failed.');
+        const uploaded = cloudinaryMedia(result.secure_url);
+        if (!uploaded || uploaded.cloudName !== signed.cloudName || uploaded.resourceType !== kind || uploaded.publicId !== signed.params.public_id) throw new Error('Cloudinary returned an invalid media URL.');
+        return result.secure_url;
       }
+      const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'application/pdf': 'pdf' };
+      const extension = extensions[file.type];
+      const allowed = kind === 'image' ? ['jpg', 'png', 'webp'] : kind === 'video' ? ['mp4', 'webm'] : ['pdf'];
+      if (!extension || !allowed.includes(extension)) throw new Error('Unsupported or invalid file type.');
       const result = await request('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf, 'X-Upload-Kind': kind }, body: file });
       return result.url;
+    } catch (error) {
+      throw error;
     } finally {
       setBusy(false);
     }

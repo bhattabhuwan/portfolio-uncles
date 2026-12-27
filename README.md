@@ -23,7 +23,7 @@ Under **Profile & résumé**, edit the homepage heading and description. Existin
 
 The heading, introduction, biography and skills in **About & skills** appear on both the homepage and the About page. The former consultancy biography remains in the saved content but is no longer displayed.
 
-Uploads accept JPG, PNG or WebP images (8 MB each), MP4 or WebM videos (50 MB each), and PDF résumés or resources (10 MB each). Uploads become visible on the public site only after **Save changes**. Uploaded files no longer referenced by the portfolio remain on disk, including files uploaded without saving.
+Uploads accept JPG, PNG or WebP images (8 MB each), MP4 or WebM videos (50 MB each), and PDF résumés or resources (10 MB each). Uploads become visible on the public site only after **Save changes**. Files uploaded without saving can remain in storage.
 
 After selecting a profile photo, wait for the uploaded confirmation and preview, then select **Save changes**. Upload errors appear beside the file selector.
 
@@ -33,20 +33,25 @@ Back up the entire `data` folder, which contains portfolio content, uploaded med
 
 ## Vercel deployment
 
-Local development continues to use JSON files in `data/`. Vercel deployments require Neon PostgreSQL for portfolio content, administrator credentials, and distributed login throttling, plus a public Vercel Blob store for uploads. The Vercel runtime fails closed if `DATABASE_URL` is missing; it never falls back to temporary function disk.
+Local development continues to use JSON files in `data/`. Vercel deployments require Neon PostgreSQL for portfolio content, administrator credentials, and distributed login throttling, plus Cloudinary for media uploads (photos, videos, and PDFs). The Vercel runtime fails closed if `DATABASE_URL` is missing; it never falls back to temporary function disk.
 
 1. Create a Neon PostgreSQL database and set `DATABASE_URL` in your local environment. Apply the schema with `npm run db:migrate`.
-2. Create and connect a **public** Vercel Blob store to the Vercel project. Configure its `BLOB_READ_WRITE_TOKEN` for production and preview. Public access is required because portfolio images, videos, résumé files, and resources are served publicly. Do not upload confidential files.
+2. Configure Cloudinary for media uploads (photos, videos, and PDFs). Create a Cloudinary account and set its credentials below.
 3. Configure these Vercel environment variables:
    - `DATABASE_URL` — Neon connection string.
-   - `BLOB_READ_WRITE_TOKEN` — Blob read-write token used to authorize direct browser uploads.
    - `SESSION_SECRET` — random secret with at least 32 characters. Generate one with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
    - `PORTFOLIO_ADMIN_USERNAME` — initial admin username, 3–50 letters, digits, dots, underscores or hyphens.
    - `PORTFOLIO_ADMIN_PASSWORD` — initial admin password, 12–128 characters.
 4. Deploy the project. On the first `/admin` request, the app creates the initial admin record from the bootstrap credentials. Public admin registration is disabled on Vercel. After confirming you can sign in, remove `PORTFOLIO_ADMIN_PASSWORD` from the Vercel environment and redeploy; the hashed database password remains active.
 
-Portfolio data and login throttling live in PostgreSQL. Uploaded files go directly from the browser to Blob, avoiding Vercel Function request-size limits. Existing local `data/` content and uploads are not automatically migrated; add content through the admin editor after deployment or migrate it separately.
+Portfolio data and login throttling live in PostgreSQL. Uploads go directly from the browser to the configured provider, avoiding Vercel Function request-size limits. Existing local `data/` content and uploads are not automatically migrated; add content through the admin editor after deployment or migrate it separately.
 
 Keep all environment variables out of Git. Configure database backups with your database provider and retain Blob backups according to your needs. A Git push triggers deployment only if the Vercel project is connected to that GitHub repository.
+
+## Cloudinary media (photos, videos, and PDFs)
+
+Create a Cloudinary account and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in Vercel for production and preview, then redeploy. For local use, add the same variables to `.env.local` and restart the server. Keep the API secret private and never commit it. The admin editor uploads new profile photos, project photos/videos, and résumés/resources directly to Cloudinary; the displayed size limits are checked in the browser, not enforced by this server on direct Cloudinary uploads.
+
+Existing local media are not migrated automatically. Back up and re-upload photos, videos, and documents in the admin editor, then select **Save changes** to publish their new URLs. Cloudinary assets removed from saved content are deleted when possible; files uploaded without saving may need manual cleanup in Cloudinary. Back up Cloudinary assets separately.
 
 For a production-mode local run, use `npm run build` followed by `npm start`. Run the automated checks with `npm run build` followed by `npm test`.

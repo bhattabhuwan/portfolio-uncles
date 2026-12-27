@@ -103,7 +103,8 @@ CREATE TABLE IF NOT EXISTS media_files (
   extension TEXT NOT NULL CHECK (extension IN ('jpg', 'png', 'webp', 'mp4', 'webm', 'pdf')),
   content_type TEXT NOT NULL,
   size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
-  data BYTEA NOT NULL,
+  url TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'cloudinary',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
