@@ -233,8 +233,12 @@ export default function Admin() {
         if (!signed.unsigned) {
           form.append('api_key', signed.apiKey);
           form.append('signature', signed.signature);
+          if (signed.params.timestamp) form.append('timestamp', signed.params.timestamp);
         }
-        for (const [key, value] of Object.entries(signed.params)) form.append(key, value);
+        for (const [key, value] of Object.entries(signed.params)) {
+          if (key === 'timestamp' && signed.unsigned) continue;
+          form.append(key, value);
+        }
         const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/${signed.params.resource_type}/upload`, { method: 'POST', body: form });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error?.message || 'Cloudinary upload failed.');
