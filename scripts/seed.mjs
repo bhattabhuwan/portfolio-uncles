@@ -3,7 +3,8 @@ import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
 import { loadContentTables, saveContentTables } from '../lib/content-sql.mjs';
 import { consultancyDefaults } from '../lib/consultancy-defaults.js';
-import { mediaTypes, mediaDirectory } from '../lib/media.js';
+
+const mediaTypes = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf' };
 
 if (!process.env.DATABASE_URL) {
   throw new Error('Set DATABASE_URL before seeding the database.');
@@ -38,7 +39,7 @@ if (account) {
 }
 
 // Import existing local uploads into media_files table (as URL references for Cloudinary migration)
-const uploadsDir = mediaDirectory();
+const uploadsDir = path.join(process.cwd(), 'data', 'uploads');
 try {
   const files = await fs.readdir(uploadsDir);
   let imported = 0;
