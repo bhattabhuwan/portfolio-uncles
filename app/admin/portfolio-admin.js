@@ -230,20 +230,14 @@ export default function Admin() {
         });
         const form = new FormData();
         form.append('file', file);
-        if (!signed.unsigned) {
-          form.append('api_key', signed.apiKey);
-          form.append('signature', signed.signature);
-          if (signed.params.timestamp) form.append('timestamp', signed.params.timestamp);
-        }
-        for (const [key, value] of Object.entries(signed.params)) {
-          if (key === 'timestamp' && signed.unsigned) continue;
-          form.append(key, value);
-        }
+        form.append('api_key', signed.apiKey);
+        form.append('signature', signed.signature);
+        for (const [key, value] of Object.entries(signed.params)) form.append(key, value);
         const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/${signed.params.resource_type}/upload`, { method: 'POST', body: form });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error?.message || 'Cloudinary upload failed.');
         const uploaded = cloudinaryMedia(result.secure_url);
-        if (!uploaded || uploaded.cloudName !== signed.cloudName || uploaded.resourceType !== kind) throw new Error('Cloudinary returned an invalid media URL.');
+        if (!uploaded || uploaded.cloudName !== signed.cloudName || uploaded.resourceType !== kind || uploaded.publicId !== signed.params.public_id) throw new Error('Cloudinary returned an invalid media URL.');
         return result.secure_url;
       }
       const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'application/pdf': 'pdf' };
